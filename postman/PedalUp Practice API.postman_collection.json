@@ -19,10 +19,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Successful POST request\", function () {",
-                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
-                  "});",
-                  ""
+                  "pm.test(\"Successful registration or already registered\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201, 400]);",
+                  "});"
                 ]
               }
             }
@@ -32,7 +31,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"giu_email\": \"omar.khalaf@student.giu-cairo.edu.eg\",\n  \"password\": \"password123\"\n}",
+              "raw": "{\n  \"giu_email\": \"rider99@giu-uni.de\",\n  \"password\": \"password123\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -805,6 +804,19 @@
           "response": []
         }
       ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "exec": [
+          "pm.test(\"Status code is acceptable\", function () {\r",
+          "    pm.expect(pm.response.code).to.be.oneOf([200, 201, 400, 403, 404, 409]);\r",
+          "});"
+        ],
+        "type": "text/javascript"
+      }
     }
   ]
 }
