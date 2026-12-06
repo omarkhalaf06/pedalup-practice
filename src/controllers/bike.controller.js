@@ -203,3 +203,98 @@ exports.unlockBike = async (req, res, next) => {
     if (client) client.release();
   }
 };
+// GET /api/bikes/:id/lock-status - قراءة حالة قفل العجلة للجهاز (Device)
+exports.getLockStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const result = await db.query(
+      'SELECT bike_id, bike_status, qr_code FROM bikes WHERE bike_id = $1',
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Bike not found'
+      });
+    }
+
+    const bike = result.rows[0];
+    // لو العجلة in_use تبقى unlocked، غير كده تكون locked
+    const isLocked = bike.bike_status !== 'in_use';
+
+    res.json({
+      success: true,
+      bike_id: bike.bike_id,
+      bike_status: bike.bike_status,
+      is_locked: isLocked
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/bikes/:id/location - تحديث موقع العجلة من الجهاز (Device)
+exports.updateBikeLocation = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { latitude, longitude } = req.body;
+
+    if (latitude === undefined || longitude === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide both latitude and longitude'
+      });
+    }
+
+    const result = await db.query(
+      `UPDATE bikes 
+       SET latitude = $1, longitude = $2 
+       WHERE bike_id = $3 
+       RETURNING bike_id, latitude, longitude, bike_status`,
+      [latitude, longitude, id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Bike not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      message: 'Location updated successfully',
+      location: result.rows[0]
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// GET /api/bikes/:id/location - جلب موقع العجلة الحالي لتطبيق الراكب (Rider app)
+exports.getBikeLocation = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const result = await db.query(
+      'SELECT bike_id, latitude, longitude, bike_status FROM bikes WHERE bike_id = $1',
+      [id]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Bike not found'
+      });
+    }
+
+    res.json({
+      success: true,
+      location: result.rows[0]
+    });
+  } catch (err) {
+    next(err);
+  }
+};

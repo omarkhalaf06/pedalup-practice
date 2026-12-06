@@ -2,17 +2,21 @@ const express = require('express');
 const router = express.Router();
 const bikeController = require('../controllers/bike.controller');
 const { authenticate, authorize } = require('../middleware/auth');
+const deviceAuth = require('../middleware/deviceAuth');
 
-// GET /api/bikes - عرض العجل (مع إمكانية الـ Filters)
-router.get('/', authenticate, bikeController.getAllBikes);
+// Public / Rider Routes
+router.get('/', bikeController.getAllBikes);
+router.get('/:id/location', authenticate, bikeController.getBikeLocation); // Rider app
 
-// POST /api/bikes - إضافة عجلة جديدة (Admin Only)
-router.post('/', authenticate, authorize('admin'), bikeController.createBike);
+// Device Endpoints (Protected with x-device-key)
+router.get('/:id/lock-status', deviceAuth, bikeController.getLockStatus);
+router.post('/:id/location', deviceAuth, bikeController.updateBikeLocation);
 
-// PATCH /api/bikes/:id/status - تعديل حالة عجلة (Admin Only)
-router.patch('/:id/status', authenticate, authorize('admin'), bikeController.updateBikeStatus);
-
-// POST /api/bikes/:id/unlock - فك قفل العجلة وبدء الرحلة (Rider)
+// Rider Rental Actions
 router.post('/:id/unlock', authenticate, bikeController.unlockBike);
+
+// Admin Routes
+router.post('/', authenticate, authorize('admin'), bikeController.createBike);
+router.patch('/:id/status', authenticate, authorize('admin'), bikeController.updateBikeStatus);
 
 module.exports = router;

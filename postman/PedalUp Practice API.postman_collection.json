@@ -604,6 +604,92 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "lock status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-device-key",
+                "value": "pedalup-device-secret-2026"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/bikes/1/lock-status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bikes",
+                "1",
+                "lock-status"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Location (Device)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "x-device-key",
+                "value": "pedalup-device-secret-2026"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"latitude\": 30.023500,\r\n  \"longitude\": 31.685900\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/bikes/1/location",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bikes",
+                "1",
+                "location"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Bike location",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{riderToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/bikes/1/location",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "bikes",
+                "1",
+                "location"
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
