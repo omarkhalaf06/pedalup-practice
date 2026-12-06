@@ -6,7 +6,8 @@ const stationRoutes = require('./station.routes');
 const reportRoutes = require('./report.routes');
 const adminRoutes = require('./admin.routes');
 const bikeRoutes = require('./bike.routes');
-const sessionRoutes = require('./session.routes'); // 1. استدعاء مسار الرحلات (Sessions)
+const sessionRoutes = require('./session.routes');
+const rentalRoutes = require('./rental.routes'); // 1. استدعاء مسار Rentals
 const { authenticate, authorize } = require('../middleware/auth');
 
 // Health Check Endpoint
@@ -21,15 +22,7 @@ router.use('/stations', stationRoutes);
 router.use('/reports', reportRoutes);
 router.use('/admin', adminRoutes);
 router.use('/bikes', bikeRoutes);
-router.use('/sessions', sessionRoutes); // 2. ربط مسار الرحلات (/api/sessions)
-
-// Test Endpoints
-router.get('/test-auth', authenticate, (req, res) => {
-  res.json({ success: true, message: 'Authenticated successfully!', user: req.user });
-});
-
-router.get('/test-admin', authenticate, authorize('admin'), (req, res) => {
-  res.json({ success: true, message: 'Welcome Admin! You have access to this resource.' });
-});
+router.use('/sessions', sessionRoutes);
+router.use('/rentals', rentalRoutes); // 2. ربط مسار Rentals (/api/rentals)
 
 module.exports = router;
