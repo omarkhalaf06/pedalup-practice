@@ -86,7 +86,7 @@ exports.updateBikeStatus = async (req, res, next) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    const allowedStatuses = ['available', 'maintenance', 'rented', 'out_of_service'];
+    const allowedStatuses = ['available', 'in_use', 'maintenance', 'out_of_service'];
     if (!status || !allowedStatuses.includes(status)) {
       return res.status(400).json({
         success: false,
@@ -116,5 +116,90 @@ exports.updateBikeStatus = async (req, res, next) => {
     });
   } catch (err) {
     next(err);
+  }
+};
+
+// POST /api/bikes/:id/unlock - فك قفل العجلة وبدء رحلة (Full Transaction)
+exports.unlockBike = async (req, res, next) => {
+  let client;
+  try {
+    client = await db.connect();
+
+    const { id } = req.params; // bike_id
+    const { qr_code, start_station_id } = req.body;
+    const rider_id = req.user.rider_id;
+
+    await client.query('BEGIN');
+
+    // 1. التحقق من وجود رحلة نشطة حالياً للراكب (Second unlock check -> 409)
+    const activeCheck = await client.query(
+      "SELECT * FROM sessions WHERE rider_id = $1 AND session_status = 'active'",
+      [rider_id]
+    );
+
+    if (activeCheck.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        success: false,
+        message: 'Rider already has an active rental'
+      });
+    }
+
+    // 2. قفل العجلة وتحديد بياناتها باستعلام FOR UPDATE (Check Availability -> 409)
+    const bikeCheck = await client.query(
+      'SELECT * FROM bikes WHERE bike_id = $1 FOR UPDATE',
+      [id]
+    );
+
+    if (bikeCheck.rows.length === 0 || bikeCheck.rows[0].bike_status !== 'available') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        success: false,
+        message: 'Bike is not available for rent'
+      });
+    }
+
+    const bike = bikeCheck.rows[0];
+
+    // 3. مطابقة كود الـ QR (Fake QR check -> 400)
+    if (!qr_code || bike.qr_code !== qr_code) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or missing QR code'
+      });
+    }
+
+    // 4. تحديد pricing_rule_id و start_station_id
+    const pricingRes = await client.query('SELECT pricing_rule_id FROM pricing_rules LIMIT 1');
+    const pricing_rule_id = pricingRes.rows.length > 0 ? pricingRes.rows[0].pricing_rule_id : 1;
+    const station_id = start_station_id || bike.dock_id || 1;
+
+    // 5. تحديث حالة العجلة إلى in_use (تطابق ck_bike_status في السكيمة)
+    await client.query(
+      "UPDATE bikes SET bike_status = 'in_use', dock_id = NULL WHERE bike_id = $1",
+      [id]
+    );
+
+    // 6. إضافة سجل الرحلة في جدول sessions (تطابق ck_sess_status في السكيمة)
+    const sessionRes = await client.query(
+      `INSERT INTO sessions (rider_id, bike_id, start_station_id, pricing_rule_id, session_status, start_time)
+       VALUES ($1, $2, $3, $4, 'active', NOW())
+       RETURNING *`,
+      [rider_id, id, station_id, pricing_rule_id]
+    );
+
+    await client.query('COMMIT');
+
+    res.status(200).json({
+      success: true,
+      message: 'Bike unlocked successfully and trip started',
+      session: sessionRes.rows[0]
+    });
+  } catch (err) {
+    if (client) await client.query('ROLLBACK');
+    next(err);
+  } finally {
+    if (client) client.release();
   }
 };

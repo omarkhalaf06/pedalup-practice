@@ -12,4 +12,7 @@ router.post('/', authenticate, authorize('admin'), bikeController.createBike);
 // PATCH /api/bikes/:id/status - تعديل حالة عجلة (Admin Only)
 router.patch('/:id/status', authenticate, authorize('admin'), bikeController.updateBikeStatus);
 
+// POST /api/bikes/:id/unlock - فك قفل العجلة وبدء الرحلة (Rider)
+router.post('/:id/unlock', authenticate, bikeController.unlockBike);
+
 module.exports = router;
