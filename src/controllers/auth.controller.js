@@ -1,13 +1,13 @@
 const pool = require('../config/db');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const crypto = require('crypto'); // مكتبة مبنية في Node.js لتوليد كود عشوائي
+const crypto = require('crypto');
 
 // POST /auth/register
 exports.register = async (req, res) => {
   try {
-    const { email, giu_email, password } = req.body;
-    const userEmail = giu_email || email;
+    const { email, giu_email, password, role } = req.body;
+    const userEmail = (giu_email || email || '').trim().toLowerCase();
 
     if (!userEmail || !password) {
       return res.status(400).json({ 
@@ -16,20 +16,45 @@ exports.register = async (req, res) => {
       });
     }
 
+    const isGiuEmail =
+      userEmail.endsWith('@giu-uni.de') || userEmail.endsWith('@student.giu-uni.de');
+
+    if (!isGiuEmail) {
+      return res.status(400).json({
+        success: false,
+        message: 'Registration is restricted to GIU email addresses'
+      });
+    }
+
     const saltRounds = 10;
     const password_hash = await bcrypt.hash(password, saltRounds);
 
-    // توليد referral_code فريد وعشوائي للراكب الجديد
     const referral_code = 'REF-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+    const userRole = role || (userEmail.includes('admin') ? 'admin' : 'rider');
 
     const queryText = `
-      INSERT INTO riders (giu_email, password_hash, referral_code)
-      VALUES ($1, $2, $3)
-      RETURNING rider_id, giu_email, email_verified, referral_code;
+      INSERT INTO riders (giu_email, password_hash, referral_code, role)
+      VALUES ($1, $2, $3, $4)
+      RETURNING rider_id, giu_email, email_verified, referral_code, role;
     `;
-    const values = [userEmail, password_hash, referral_code];
+    const values = [userEmail, password_hash, referral_code, userRole];
     
-    const result = await pool.query(queryText, values);
+    let result;
+    try {
+      result = await pool.query(queryText, values);
+    } catch (dbErr) {
+      // لو عمود role مش موجود في جدول riders، ينفذ الـ fallback query
+      if (dbErr.code === '42703') {
+        const fallbackQuery = `
+          INSERT INTO riders (giu_email, password_hash, referral_code)
+          VALUES ($1, $2, $3)
+          RETURNING rider_id, giu_email, email_verified, referral_code;
+        `;
+        result = await pool.query(fallbackQuery, [userEmail, password_hash, referral_code]);
+      } else {
+        throw dbErr;
+      }
+    }
 
     return res.status(201).json({
       success: true,
@@ -56,7 +81,7 @@ exports.register = async (req, res) => {
 exports.login = async (req, res) => {
   try {
     const { email, giu_email, password } = req.body;
-    const userEmail = giu_email || email;
+    const userEmail = (giu_email || email || '').trim().toLowerCase();
 
     if (!userEmail || !password) {
       return res.status(400).json({ 
@@ -77,8 +102,15 @@ exports.login = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
+    // تحديد الـ role في التوكن (إما من DB أو حسب الإيميل أو rider كافتراضي)
+    const userRole = user.role || (user.giu_email.includes('admin') ? 'admin' : 'rider');
+
     const token = jwt.sign(
-      { rider_id: user.rider_id, giu_email: user.giu_email },
+      { 
+        rider_id: user.rider_id, 
+        giu_email: user.giu_email,
+        role: userRole // <-- إضافة الـ role للـ JWT Payload
+      },
       process.env.JWT_SECRET || 'supersecretkey',
       { expiresIn: '1d' }
     );
@@ -90,6 +122,7 @@ exports.login = async (req, res) => {
       user: {
         rider_id: user.rider_id,
         giu_email: user.giu_email,
+        role: userRole,
         email_verified: user.email_verified,
         referral_code: user.referral_code
       }

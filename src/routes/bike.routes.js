@@ -4,8 +4,8 @@ const bikeController = require('../controllers/bike.controller');
 const { authenticate, authorize } = require('../middleware/auth');
 const deviceAuth = require('../middleware/deviceAuth');
 
-// Public / Rider Routes
-router.get('/', bikeController.getAllBikes);
+// Rider / Authenticated Routes
+router.get('/', authenticate, bikeController.getAllBikes); // أضفنا authenticate هنا لحماية المسار
 router.get('/:id/location', authenticate, bikeController.getBikeLocation); // Rider app
 
 // Device Endpoints (Protected with x-device-key)

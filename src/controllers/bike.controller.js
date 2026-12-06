@@ -36,6 +36,15 @@ exports.getAllBikes = async (req, res, next) => {
 exports.createBike = async (req, res, next) => {
   try {
     const { dock_id, latitude, longitude } = req.body;
+
+    // Validation Guard: رفض الطلب إذا لم يتم تحديد dock_id
+    if (!dock_id) {
+      return res.status(400).json({
+        success: false,
+        message: 'dock_id is required to create a bike'
+      });
+    }
+
     const qr_code_text = `PEDALUP-BIKE-${Date.now()}`;
 
     // توليد صورة الـ QR Code بصيغة Base64 Data URL
@@ -46,7 +55,7 @@ exports.createBike = async (req, res, next) => {
       `INSERT INTO bikes (dock_id, qr_code, bike_status, latitude, longitude)
        VALUES ($1, $2, 'available', $3, $4)
        RETURNING *`,
-      [dock_id || null, qr_code_text, latitude || null, longitude || null]
+      [dock_id, qr_code_text, latitude || null, longitude || null]
     );
 
     const newBike = bikeResult.rows[0];
@@ -175,13 +184,13 @@ exports.unlockBike = async (req, res, next) => {
     const pricing_rule_id = pricingRes.rows.length > 0 ? pricingRes.rows[0].pricing_rule_id : 1;
     const station_id = start_station_id || bike.dock_id || 1;
 
-    // 5. تحديث حالة العجلة إلى in_use (تطابق ck_bike_status في السكيمة)
+    // 5. تحديث حالة العجلة إلى in_use
     await client.query(
       "UPDATE bikes SET bike_status = 'in_use', dock_id = NULL WHERE bike_id = $1",
       [id]
     );
 
-    // 6. إضافة سجل الرحلة في جدول sessions (تطابق ck_sess_status في السكيمة)
+    // 6. إضافة سجل الرحلة في جدول sessions
     const sessionRes = await client.query(
       `INSERT INTO sessions (rider_id, bike_id, start_station_id, pricing_rule_id, session_status, start_time)
        VALUES ($1, $2, $3, $4, 'active', NOW())
@@ -203,6 +212,7 @@ exports.unlockBike = async (req, res, next) => {
     if (client) client.release();
   }
 };
+
 // GET /api/bikes/:id/lock-status - قراءة حالة قفل العجلة للجهاز (Device)
 exports.getLockStatus = async (req, res, next) => {
   try {
@@ -221,7 +231,6 @@ exports.getLockStatus = async (req, res, next) => {
     }
 
     const bike = result.rows[0];
-    // لو العجلة in_use تبقى unlocked، غير كده تكون locked
     const isLocked = bike.bike_status !== 'in_use';
 
     res.json({

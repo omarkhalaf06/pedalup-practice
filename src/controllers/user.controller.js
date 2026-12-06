@@ -33,7 +33,15 @@ exports.getProfile = async (req, res) => {
 exports.updateProfile = async (req, res) => {
   try {
     const riderId = req.user.rider_id || req.user.id || req.user.riderId;
-    const { referral_code } = req.body;
+    const { referral_code } = req.body || {};
+
+    // Validation Guard: التأكد من وجود حقول صالحة للتحديث
+    if (!req.body || Object.keys(req.body).length === 0 || referral_code === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: 'No valid fields provided for update'
+      });
+    }
 
     const result = await db.query(
       'UPDATE riders SET referral_code = COALESCE($1, referral_code) WHERE rider_id = $2 RETURNING rider_id, giu_email, email_verified, referral_code',
